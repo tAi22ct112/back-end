@@ -1,0 +1,15 @@
+node_modules
+dist
+.env
+.env.tunnel
+.DS_Store
+coverage
+.idea
+.vscode
+*.log
+uploads/
+.android/
+emulator-map-check.png
+map-run-now.png
+map-test-result.png
+window_dump*.xml

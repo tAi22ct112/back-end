@@ -1,0 +1,315 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  RESCUER
+  ADMIN
+}
+
+enum OtpPurpose {
+  SIGNUP
+  LOGIN
+  PASSWORD_RESET
+}
+
+enum SosStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CANCELLED
+}
+
+enum SosSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum CheckinStatus {
+  SAFE
+  NEED_HELP
+  OFFLINE
+}
+
+enum ShelterStatus {
+  OPEN
+  FULL
+  CLOSED
+}
+
+enum IncidentSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum IncidentStatus {
+  ACTIVE
+  RESOLVED
+}
+
+enum NotificationType {
+  SOS_ALERT
+  NEWS
+  CHECKIN
+  REMINDER
+  SYSTEM
+}
+
+enum MeshTransport {
+  BLUETOOTH
+  WIFI_DIRECT
+  QR
+  MANUAL
+}
+
+enum MeshRelayStatus {
+  RECEIVED
+  PROCESSED
+  DUPLICATE
+  FAILED
+}
+
+model User {
+  id              String             @id @default(cuid())
+  phone           String             @unique
+  email           String?            @unique
+  passwordHash    String
+  fullName        String?
+  avatarUrl       String?
+  address         String?
+  bloodType       String?
+  role            UserRole           @default(USER)
+  isVerified      Boolean            @default(false)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  otpCodes        OtpCode[]
+  refreshTokens   RefreshToken[]
+  devices         Device[]
+  contacts        EmergencyContact[]
+  checkins        Checkin[]
+  sosEvents       SosEvent[]         @relation("UserSosEvents")
+  sosAssignments  SosEvent[]         @relation("AssignedRescuer")
+  newsPosts       NewsPost[]         @relation("NewsAuthor")
+  notifications   Notification[]
+  sosUpdateEvents SosUpdate[]
+  meshSourcePackets MeshRelayPacket[] @relation("MeshSourceUser")
+  meshRelayPackets  MeshRelayPacket[] @relation("MeshRelayUser")
+}
+
+model OtpCode {
+  id        String     @id @default(cuid())
+  userId    String?
+  phone     String
+  code      String
+  purpose   OtpPurpose
+  expiresAt DateTime
+  attempts  Int        @default(0)
+  consumedAt DateTime?
+  createdAt DateTime   @default(now())
+  user      User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([phone, purpose, createdAt])
+  @@index([userId])
+}
+
+model RefreshToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Device {
+  id          String   @id @default(cuid())
+  userId      String
+  platform    String
+  deviceToken String
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, deviceToken])
+  @@index([deviceToken])
+}
+
+model EmergencyContact {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  phone     String
+  relation  String?
+  priority  Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Checkin {
+  id               String       @id @default(cuid())
+  userId           String
+  latitude         Float
+  longitude        Float
+  geohash          String?      @db.VarChar(12)
+  status           CheckinStatus @default(SAFE)
+  note             String?
+  syncedFromDevice String?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  user             User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([geohash, createdAt])
+}
+
+model SosEvent {
+  id               String       @id @default(cuid())
+  userId           String
+  assignedRescuerId String?
+  latitude         Float
+  longitude        Float
+  message          String?
+  peopleCount      Int?
+  injuryStatus     String?
+  imageUrl         String?
+  spamScore        Float?
+  spamFlags        Json?
+  captchaVerified  Boolean      @default(false)
+  severity         SosSeverity  @default(MEDIUM)
+  status           SosStatus    @default(OPEN)
+  resolvedAt       DateTime?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  user             User         @relation("UserSosEvents", fields: [userId], references: [id], onDelete: Cascade)
+  assignedRescuer  User?        @relation("AssignedRescuer", fields: [assignedRescuerId], references: [id], onDelete: SetNull)
+  updates          SosUpdate[]
+  meshRelayPackets MeshRelayPacket[]
+
+  @@index([userId])
+  @@index([assignedRescuerId])
+  @@index([status, createdAt])
+}
+
+model MeshRelayPacket {
+  id            String          @id @default(cuid())
+  packetId      String          @unique
+  sourceUserId  String?
+  relayUserId   String
+  sourcePhone   String?
+  transport     MeshTransport   @default(MANUAL)
+  hops          Int             @default(0)
+  payload       Json
+  status        MeshRelayStatus @default(RECEIVED)
+  failureReason String?
+  receivedAt    DateTime        @default(now())
+  processedAt   DateTime?
+  sosEventId    String?
+  sourceUser    User?           @relation("MeshSourceUser", fields: [sourceUserId], references: [id], onDelete: SetNull)
+  relayUser     User            @relation("MeshRelayUser", fields: [relayUserId], references: [id], onDelete: Cascade)
+  sosEvent      SosEvent?       @relation(fields: [sosEventId], references: [id], onDelete: SetNull)
+
+  @@index([relayUserId, receivedAt])
+  @@index([sourceUserId, receivedAt])
+  @@index([status, receivedAt])
+  @@index([sosEventId])
+}
+
+model SosUpdate {
+  id          String    @id @default(cuid())
+  sosEventId  String
+  updatedById String?
+  status      SosStatus?
+  note        String?
+  createdAt   DateTime  @default(now())
+  sosEvent    SosEvent  @relation(fields: [sosEventId], references: [id], onDelete: Cascade)
+  updatedBy   User?     @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([sosEventId, createdAt])
+}
+
+model Shelter {
+  id             String        @id @default(cuid())
+  name           String
+  address        String
+  latitude       Float
+  longitude      Float
+  capacity       Int?
+  availableSlots Int?
+  phone          String?
+  status         ShelterStatus @default(OPEN)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}
+
+model Incident {
+  id          String           @id @default(cuid())
+  title       String
+  description String?
+  latitude    Float
+  longitude   Float
+  severity    IncidentSeverity @default(MEDIUM)
+  status      IncidentStatus   @default(ACTIVE)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+}
+
+model NewsCategory {
+  id        String     @id @default(cuid())
+  name      String     @unique
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  posts     NewsPost[]
+}
+
+model NewsPost {
+  id          String        @id @default(cuid())
+  title       String
+  summary     String?
+  content     String
+  imageUrl    String?
+  region      String?
+  isPublished Boolean       @default(true)
+  publishedAt DateTime      @default(now())
+  authorId    String?
+  categoryId  String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  author      User?         @relation("NewsAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  category    NewsCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@index([publishedAt])
+  @@index([region])
+  @@index([categoryId])
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  title     String
+  body      String
+  type      NotificationType
+  data      Json?
+  isRead    Boolean          @default(false)
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
