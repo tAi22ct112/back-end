@@ -2,11 +2,12 @@ import { Router } from "express";
 import { authenticate } from "../../middlewares/auth";
 import { validate } from "../../middlewares/validate";
 import { asyncHandler } from "../../utils/asyncHandler";
-import { getIncidents, getNearbyRescuers, getNearbyUsers, getShelters } from "./map.service";
+import { getIncidents, getNearbyRescuers, getNearbyUsers, getRescueHotlines, getShelters } from "./map.service";
 import {
   incidentsQuerySchema,
   nearbyRescuersQuerySchema,
   nearbyUsersQuerySchema,
+  rescueHotlinesQuerySchema,
   sheltersQuerySchema
 } from "./map.schemas";
 
@@ -29,6 +30,17 @@ mapRouter.get(
   validate(incidentsQuerySchema, "query"),
   asyncHandler(async (req, res) => {
     const data = await getIncidents(req.query as unknown as Record<string, string>);
+    res.json({
+      items: data
+    });
+  })
+);
+
+mapRouter.get(
+  "/hotlines",
+  validate(rescueHotlinesQuerySchema, "query"),
+  asyncHandler(async (req, res) => {
+    const data = await getRescueHotlines(req.query as unknown as Record<string, string>);
     res.json({
       items: data
     });

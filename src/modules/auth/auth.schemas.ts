@@ -1,4 +1,4 @@
-import { OtpPurpose } from "@prisma/client";
+import { OtpPurpose, UserRole } from "@prisma/client";
 import { z } from "zod";
 
 const phoneRegex = /^[0-9+\-() ]{8,20}$/;
@@ -7,7 +7,14 @@ export const signupSchema = z.object({
   phone: z.string().regex(phoneRegex, "Invalid phone number"),
   password: z.string().min(8).max(100),
   fullName: z.string().min(2).max(120).optional(),
-  email: z.string().email().optional()
+  email: z.string().email().optional(),
+  role: z
+    .nativeEnum(UserRole)
+    .optional()
+    .default(UserRole.USER)
+    .refine((value) => value === UserRole.USER || value === UserRole.RESCUER, {
+      message: "Only USER or RESCUER role can be selected during signup"
+    })
 });
 
 export const loginSchema = z.object({

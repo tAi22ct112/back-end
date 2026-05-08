@@ -1,6 +1,13 @@
 import "dotenv/config";
 import bcrypt from "bcryptjs";
-import { IncidentSeverity, IncidentStatus, PrismaClient, ShelterStatus, UserRole } from "@prisma/client";
+import {
+  IncidentSeverity,
+  IncidentStatus,
+  PrismaClient,
+  RescueHotlineType,
+  ShelterStatus,
+  UserRole
+} from "@prisma/client";
 
 const prisma = new PrismaClient();
 
@@ -37,6 +44,23 @@ async function main() {
       passwordHash: rescuerPassword,
       fullName: "Rescuer Team A",
       role: UserRole.RESCUER,
+      isVerified: true
+    }
+  });
+
+  const userPassword = await bcrypt.hash("User@123456", 10);
+  await prisma.user.upsert({
+    where: { phone: "0922222222" },
+    update: {
+      fullName: "Nguoi dung thuong",
+      role: UserRole.USER,
+      isVerified: true
+    },
+    create: {
+      phone: "0922222222",
+      passwordHash: userPassword,
+      fullName: "Nguoi dung thuong",
+      role: UserRole.USER,
       isVerified: true
     }
   });
@@ -113,6 +137,65 @@ async function main() {
         longitude: 108.2107,
         severity: IncidentSeverity.CRITICAL,
         status: IncidentStatus.ACTIVE
+      }
+    ],
+    skipDuplicates: true
+  });
+
+  await prisma.rescueHotline.createMany({
+    data: [
+      {
+        regionCode: "VN-DN",
+        regionName: "Da Nang",
+        district: "Hai Chau",
+        ward: "Phuoc Ninh",
+        agencyName: "Trung tam Cuu ho Da Nang",
+        phone: "02361022115",
+        type: RescueHotlineType.GENERAL,
+        latitude: 16.0615,
+        longitude: 108.2214,
+        priority: 1,
+        isActive: true,
+        notes: "Duong day nong trung tam 24/7"
+      },
+      {
+        regionCode: "VN-DN",
+        regionName: "Da Nang",
+        district: "Hai Chau",
+        ward: "Thach Thang",
+        agencyName: "Cap cuu 115 Da Nang",
+        phone: "115",
+        type: RescueHotlineType.MEDICAL,
+        latitude: 16.0718,
+        longitude: 108.2238,
+        priority: 1,
+        isActive: true
+      },
+      {
+        regionCode: "VN-SG",
+        regionName: "TP Ho Chi Minh",
+        district: "Quan 1",
+        ward: "Ben Nghe",
+        agencyName: "Phong canh sat PCCC Quan 1",
+        phone: "114",
+        type: RescueHotlineType.FIRE,
+        latitude: 10.7796,
+        longitude: 106.7008,
+        priority: 2,
+        isActive: true
+      },
+      {
+        regionCode: "VN-SG",
+        regionName: "TP Ho Chi Minh",
+        district: "Quan 1",
+        ward: "Ben Thanh",
+        agencyName: "Cong an Quan 1",
+        phone: "113",
+        type: RescueHotlineType.POLICE,
+        latitude: 10.7725,
+        longitude: 106.6982,
+        priority: 2,
+        isActive: true
       }
     ],
     skipDuplicates: true

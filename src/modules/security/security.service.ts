@@ -15,6 +15,7 @@ type CaptchaChallengeRecord = {
 type SosSpamInput = {
   latitude: number;
   longitude: number;
+  locationAccuracyMeters?: number;
   message?: string;
   severity: SosSeverity;
   peopleCount?: number;
@@ -28,6 +29,7 @@ type SosSpamContext = {
 
 const captchaStore = new Map<string, CaptchaChallengeRecord>();
 const ipRequestStore = new Map<string, number[]>();
+const MAX_LOCATION_ACCURACY_FOR_COMPARISON_METERS = 80;
 
 const CAPTCHA_SWEEP_INTERVAL_MS = 30_000;
 let lastCaptchaSweepAt = 0;
@@ -147,6 +149,16 @@ const messageLooksSpammy = (message?: string) => {
   return uniqueChars <= 3;
 };
 
+const normalizeLocationAccuracyMeters = (value?: number | null) => {
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(0, Math.min(MAX_LOCATION_ACCURACY_FOR_COMPARISON_METERS, Number(value)));
+};
+
+const resolveEffectiveComparisonRadiusKm = (currentAccuracyMeters?: number | null, existingAccuracyMeters?: number | null) => {
+  const combinedMeters = normalizeLocationAccuracyMeters(currentAccuracyMeters) + normalizeLocationAccuracyMeters(existingAccuracyMeters);
+  return Math.max(env.SOS_DEDUP_RADIUS_METERS / 1000, combinedMeters / 1000);
+};
+
 export const assessSosSpamRisk = async (context: SosSpamContext, input: SosSpamInput) => {
   const reasons: string[] = [];
   let score = 0;
@@ -172,12 +184,13 @@ export const assessSosSpamRisk = async (context: SosSpamContext, input: SosSpamI
       createdAt: "desc"
     },
     take: 20,
-    select: {
-      latitude: true,
-      longitude: true,
-      createdAt: true,
-      severity: true
-    }
+      select: {
+        latitude: true,
+        longitude: true,
+        locationAccuracyMeters: true,
+        createdAt: true,
+        severity: true
+      }
   });
 
   if (recentRows.length >= 6) {
@@ -202,7 +215,8 @@ export const assessSosSpamRisk = async (context: SosSpamContext, input: SosSpamI
 
   const nearDuplicates = recentRows.filter((row) => {
     const d = distanceKm(input.latitude, input.longitude, row.latitude, row.longitude);
-    return d <= 0.2 && Date.now() - row.createdAt.getTime() <= 30 * 60 * 1000;
+    const effectiveRadiusKm = resolveEffectiveComparisonRadiusKm(input.locationAccuracyMeters, row.locationAccuracyMeters);
+    return d <= effectiveRadiusKm && Date.now() - row.createdAt.getTime() <= 30 * 60 * 1000;
   });
   if (nearDuplicates.length >= 2) {
     score += 25;

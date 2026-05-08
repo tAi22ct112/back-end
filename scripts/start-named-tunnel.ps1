@@ -70,4 +70,4 @@ if ([string]::IsNullOrWhiteSpace($tunnelToken) -or [string]::IsNullOrWhiteSpace(
 $cloudflaredPath = Get-CloudflaredPath
 Write-Output "Starting named tunnel with fixed URL: $($publicUrl.TrimEnd('/'))"
 
-& $cloudflaredPath tunnel run --token $tunnelToken --no-autoupdate
+& $cloudflaredPath --no-autoupdate --protocol http2 tunnel run --token $tunnelToken

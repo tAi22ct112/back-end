@@ -49,6 +49,7 @@ sosRouter.get(
       status?: string;
       page?: number;
       limit?: number;
+      optimizeRoute?: boolean;
     };
 
     if (query.latitude === undefined || query.longitude === undefined) {
@@ -62,7 +63,8 @@ sosRouter.get(
       radiusKm: query.radiusKm ? Number(query.radiusKm) : 20,
       status: query.status as never,
       page: query.page ? Number(query.page) : 1,
-      limit: query.limit ? Number(query.limit) : 20
+      limit: query.limit ? Number(query.limit) : 20,
+      optimizeRoute: Boolean(query.optimizeRoute)
     });
     res.json(events);
   })

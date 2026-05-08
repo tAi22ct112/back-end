@@ -1,4 +1,4 @@
-import { OtpPurpose, User } from "@prisma/client";
+import { OtpPurpose, User, UserRole } from "@prisma/client";
 import { env } from "../../config/env";
 import { prisma } from "../../lib/prisma";
 import { AppError } from "../../utils/appError";
@@ -74,6 +74,7 @@ export const signup = async (input: {
   password: string;
   fullName?: string;
   email?: string;
+  role?: UserRole;
 }) => {
   const existingUser = await prisma.user.findFirst({
     where: {
@@ -91,7 +92,8 @@ export const signup = async (input: {
       phone: input.phone,
       passwordHash,
       fullName: input.fullName,
-      email: input.email
+      email: input.email,
+      role: input.role ?? UserRole.USER
     }
   });
 

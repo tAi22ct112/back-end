@@ -30,7 +30,8 @@ const envSchema = z.object({
   CAPTCHA_ENABLED: z.string().optional(),
   CAPTCHA_TTL_SECONDS: z.coerce.number().int().positive().default(300),
   SPAM_SCORE_CAPTCHA_THRESHOLD: z.coerce.number().int().min(0).max(200).default(45),
-  SPAM_SCORE_BLOCK_THRESHOLD: z.coerce.number().int().min(0).max(200).default(90)
+  SPAM_SCORE_BLOCK_THRESHOLD: z.coerce.number().int().min(0).max(200).default(90),
+  SOS_DEDUP_RADIUS_METERS: z.coerce.number().min(5).max(1000).default(10)
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
@@ -42,5 +43,6 @@ if (!parsedEnv.success) {
 
 export const env = {
   ...parsedEnv.data,
-  CAPTCHA_ENABLED: toBoolean(parsedEnv.data.CAPTCHA_ENABLED, true)
+  CAPTCHA_ENABLED: toBoolean(parsedEnv.data.CAPTCHA_ENABLED, true),
+  SOS_DEDUP_RADIUS_KM: parsedEnv.data.SOS_DEDUP_RADIUS_METERS / 1000
 };

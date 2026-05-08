@@ -65,6 +65,14 @@ enum NotificationType {
   SYSTEM
 }
 
+enum RescueHotlineType {
+  GENERAL
+  MEDICAL
+  FIRE
+  POLICE
+  CIVIL_DEFENSE
+}
+
 enum MeshTransport {
   BLUETOOTH
   WIFI_DIRECT
@@ -167,6 +175,7 @@ model Checkin {
   userId           String
   latitude         Float
   longitude        Float
+  locationAccuracyMeters Float?
   geohash          String?      @db.VarChar(12)
   status           CheckinStatus @default(SAFE)
   note             String?
@@ -185,10 +194,12 @@ model SosEvent {
   assignedRescuerId String?
   latitude         Float
   longitude        Float
+  locationAccuracyMeters Float?
   message          String?
   peopleCount      Int?
   injuryStatus     String?
   imageUrl         String?
+  videoUrl         String?
   spamScore        Float?
   spamFlags        Json?
   captchaVerified  Boolean      @default(false)
@@ -237,6 +248,8 @@ model SosUpdate {
   updatedById String?
   status      SosStatus?
   note        String?
+  proofMediaUrl  String?
+  proofMediaType String?
   createdAt   DateTime  @default(now())
   sosEvent    SosEvent  @relation(fields: [sosEventId], references: [id], onDelete: Cascade)
   updatedBy   User?     @relation(fields: [updatedById], references: [id], onDelete: SetNull)
@@ -268,6 +281,28 @@ model Incident {
   status      IncidentStatus   @default(ACTIVE)
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
+}
+
+model RescueHotline {
+  id          String            @id @default(cuid())
+  regionCode  String            @db.VarChar(32)
+  regionName  String            @db.VarChar(120)
+  district    String?           @db.VarChar(120)
+  ward        String?           @db.VarChar(120)
+  agencyName  String            @db.VarChar(160)
+  phone       String            @db.VarChar(32)
+  type        RescueHotlineType @default(GENERAL)
+  latitude    Float?
+  longitude   Float?
+  priority    Int               @default(1)
+  isActive    Boolean           @default(true)
+  notes       String?           @db.VarChar(500)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@unique([regionCode, agencyName, phone])
+  @@index([regionCode, district, ward, isActive])
+  @@index([type, isActive, priority])
 }
 
 model NewsCategory {

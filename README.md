@@ -149,19 +149,16 @@ This keeps one stable API URL for mobile app, no manual URL edits each restart.
 ## 9) SOS image upload (multipart)
 
 - `POST /api/uploads/sos-image` (auth)
-- Form field: `image` (jpeg/png/webp/heic/heif, max 8MB)
+- Form field: `image` (jpeg/png/webp/heic/heif, max 5MB)
 - Server saves file in `uploads/sos` and returns:
   - `imageUrl`
   - `relativePath`
   - `mimeType`
   - `size`
 
-## 10) Security (captcha + anti-spam)
+## 10) Security (anti-spam)
 
-- `GET /api/security/captcha` (auth): create challenge.
-- `POST /api/security/captcha/verify` (auth): verify challenge.
 - SOS create now computes `spamScore` + `spamFlags`.
-- If risk is high -> `CAPTCHA_REQUIRED`.
 - If risk is extremely high -> `SOS_BLOCKED`.
 
 ## 11) Mesh relay gateway (backend side)
@@ -208,4 +205,34 @@ npm run start
 Use case:
 - Mobile app can read a discovery URL (fixed URL) and auto switch to current backend base URL.
 - This removes manual API URL input on Login screen when you provide a stable discovery endpoint.
+
+## 15) New dispatch + hotline features
+
+- SOS deduplication (same user + same location in active SOS):
+  - Controlled by env:
+    - `SOS_DEDUP_RADIUS_METERS` (default `10`)
+  - `POST /api/sos` now blocks duplicate requests in the dedupe radius and returns:
+    - HTTP `429`
+    - `details.code = SOS_DUPLICATE_NEARBY`
+
+- Regional rescue hotlines:
+  - `GET /api/map/hotlines` (auth)
+    - Filters: `regionCode`, `district`, `ward`, `type`, `latitude`, `longitude`, `radiusKm`
+  - Admin CRUD:
+    - `GET /api/admin/hotlines`
+    - `POST /api/admin/hotlines`
+    - `PATCH /api/admin/hotlines/:id`
+    - `DELETE /api/admin/hotlines/:id`
+
+- Role capability endpoint:
+  - `GET /api/system/capabilities` (auth)
+  - Returns capability matrix for `USER`, `RESCUER`, `ADMIN`.
+
+- SOS media support:
+  - `POST /api/uploads/sos-media` (auth, form field: `media`)
+  - Supports image + short video upload
+  - Max size:
+    - image endpoints: `5MB`
+    - sos-media endpoint: `20MB`
+  - Response includes `compressionRecommended` for large videos.
 

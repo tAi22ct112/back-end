@@ -13,7 +13,8 @@
     "start": "node dist/src/server.js",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
-    "prisma:seed": "tsx -r dotenv/config prisma/seed.ts"
+    "prisma:seed": "tsx -r dotenv/config prisma/seed.ts",
+    "reset:demo-sos": "tsx -r dotenv/config scripts/reset-demo-sos.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.5.0",

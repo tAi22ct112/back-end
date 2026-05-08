@@ -7,6 +7,7 @@ export interface LatestUserCheckin {
   userId: string;
   latitude: number;
   longitude: number;
+  locationAccuracyMeters?: number | null;
   geohash: string | null;
   status: CheckinStatus;
   createdAt: Date;
@@ -24,6 +25,7 @@ export const createCheckin = async (
   input: {
     latitude: number;
     longitude: number;
+    locationAccuracyMeters?: number;
     status: CheckinStatus;
     note?: string;
     syncedFromDevice?: string;
@@ -36,6 +38,7 @@ export const createCheckin = async (
       userId,
       latitude: input.latitude,
       longitude: input.longitude,
+      locationAccuracyMeters: input.locationAccuracyMeters,
       geohash,
       status: input.status,
       note: input.note,
@@ -125,6 +128,7 @@ export const getLatestCheckinsByUsers = async (
       userId: true,
       latitude: true,
       longitude: true,
+      locationAccuracyMeters: true,
       geohash: true,
       status: true,
       createdAt: true

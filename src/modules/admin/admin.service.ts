@@ -1,6 +1,7 @@
-import { IncidentStatus, SosStatus, UserRole } from "@prisma/client";
+import { IncidentStatus, RescueHotlineType, SosStatus, UserRole } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
 import { getPagination } from "../../utils/pagination";
+import { AppError } from "../../utils/appError";
 
 const roundCoord = (value: number, precision = 2) => {
   const factor = 10 ** precision;
@@ -244,6 +245,7 @@ export const getAdminDashboard = async (options?: { hours?: number; bucketMinute
     summary: {
       usersTotal,
       sosTotal,
+      sosInLast24h: recentSos.length,
       sosInWindow: recentSos.length,
       incidentsActive,
       sheltersOpen,
@@ -307,4 +309,110 @@ export const listSuspiciousSos = async (query: { minSpamScore?: number; page?: n
     page: pagination.page,
     limit: pagination.limit
   };
+};
+
+export const listHotlines = async (query: {
+  regionCode?: string;
+  district?: string;
+  ward?: string;
+  type?: RescueHotlineType;
+  includeInactive?: boolean;
+  page?: number;
+  limit?: number;
+}) => {
+  const pagination = getPagination(query.limit?.toString(), query.page?.toString());
+  const where = {
+    ...(query.includeInactive ? {} : { isActive: true }),
+    ...(query.regionCode ? { regionCode: query.regionCode } : {}),
+    ...(query.district ? { district: query.district } : {}),
+    ...(query.ward ? { ward: query.ward } : {}),
+    ...(query.type ? { type: query.type } : {})
+  };
+
+  const [items, total] = await Promise.all([
+    prisma.rescueHotline.findMany({
+      where,
+      orderBy: [{ priority: "asc" }, { updatedAt: "desc" }],
+      skip: pagination.skip,
+      take: pagination.limit
+    }),
+    prisma.rescueHotline.count({ where })
+  ]);
+
+  return {
+    items,
+    total,
+    page: pagination.page,
+    limit: pagination.limit
+  };
+};
+
+export const createHotline = async (input: {
+  regionCode: string;
+  regionName: string;
+  district?: string;
+  ward?: string;
+  agencyName: string;
+  phone: string;
+  type: RescueHotlineType;
+  latitude?: number;
+  longitude?: number;
+  priority: number;
+  isActive: boolean;
+  notes?: string;
+}) => {
+  return prisma.rescueHotline.create({
+    data: input
+  });
+};
+
+export const updateHotline = async (
+  hotlineId: string,
+  input: {
+    regionCode?: string;
+    regionName?: string;
+    district?: string;
+    ward?: string;
+    agencyName?: string;
+    phone?: string;
+    type?: RescueHotlineType;
+    latitude?: number;
+    longitude?: number;
+    priority?: number;
+    isActive?: boolean;
+    notes?: string;
+  }
+) => {
+  if (Object.keys(input).length === 0) {
+    throw new AppError("No fields to update", 400);
+  }
+
+  const existing = await prisma.rescueHotline.findUnique({
+    where: { id: hotlineId },
+    select: { id: true }
+  });
+
+  if (!existing) {
+    throw new AppError("Hotline not found", 404);
+  }
+
+  return prisma.rescueHotline.update({
+    where: { id: hotlineId },
+    data: input
+  });
+};
+
+export const deleteHotline = async (hotlineId: string) => {
+  const existing = await prisma.rescueHotline.findUnique({
+    where: { id: hotlineId },
+    select: { id: true }
+  });
+
+  if (!existing) {
+    throw new AppError("Hotline not found", 404);
+  }
+
+  await prisma.rescueHotline.delete({
+    where: { id: hotlineId }
+  });
 };

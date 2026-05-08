@@ -1,4 +1,4 @@
-import { CheckinStatus, IncidentStatus, ShelterStatus, UserRole } from "@prisma/client";
+import { CheckinStatus, IncidentStatus, RescueHotlineType, ShelterStatus, UserRole } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
 import { AppError } from "../../utils/appError";
 import { distanceKm, geohashPrefixesForRadiusSearch } from "../../utils/geo";
@@ -57,6 +57,57 @@ export const getIncidents = async (query: {
   });
 
   return withDistance(rows, query.latitude, query.longitude, query.radiusKm ?? 20);
+};
+
+export const getRescueHotlines = async (query: {
+  latitude?: number;
+  longitude?: number;
+  radiusKm?: number;
+  regionCode?: string;
+  district?: string;
+  ward?: string;
+  type?: RescueHotlineType;
+  includeInactive?: boolean;
+}) => {
+  const rows = await prisma.rescueHotline.findMany({
+    where: {
+      ...(query.includeInactive ? {} : { isActive: true }),
+      ...(query.regionCode ? { regionCode: query.regionCode } : {}),
+      ...(query.district ? { district: query.district } : {}),
+      ...(query.ward ? { ward: query.ward } : {}),
+      ...(query.type ? { type: query.type } : {})
+    },
+    orderBy: [{ priority: "asc" }, { updatedAt: "desc" }]
+  });
+
+  if (query.latitude === undefined || query.longitude === undefined) {
+    return rows.map((row) => ({
+      ...row,
+      distanceKm: null
+    }));
+  }
+
+  const radiusKm = query.radiusKm ?? 20;
+
+  return rows
+    .map((row) => {
+      if (row.latitude === null || row.longitude === null) {
+        return {
+          ...row,
+          distanceKm: null
+        };
+      }
+
+      return {
+        ...row,
+        distanceKm: distanceKm(query.latitude!, query.longitude!, row.latitude, row.longitude)
+      };
+    })
+    .filter((row) => row.distanceKm !== null && row.distanceKm <= radiusKm)
+    .sort((a, b) => {
+      if (a.distanceKm === null || b.distanceKm === null) return 0;
+      return a.distanceKm - b.distanceKm;
+    });
 };
 
 export const getNearbyUsers = async (
